@@ -42,8 +42,36 @@ def enforce_consistency(fields: dict, box_norm1000) -> dict:
         -> ABSTAIN + MISSING_EVIDENCE + box None (ghi consistency_fix)
       * box trả ra là list int (round)
     """
-    # TODO(student): implement theo docstring ở trên.
-    raise NotImplementedError("TODO: enforce_consistency")
+    fields = fields if isinstance(fields, dict) else {}
+    decision = normalize_decision(fields.get("decision"))
+    reason = normalize_reason(fields.get("abstain_reason"))
+    rationale = fields.get("rationale")
+    rationale = rationale if isinstance(rationale, str) else ""
+
+    def abstained(reason, fix):
+        return {"decision": "ABSTAIN", "abstain": True, "abstain_reason": reason,
+                "box_norm1000": None, "rationale": rationale, "consistency_fix": fix}
+
+    if fields.get("abstain") is True or decision == "ABSTAIN":
+        reason = reason if reason in ABSTAIN_REASONS else "MISSING_EVIDENCE"
+        changed = (decision != "ABSTAIN" or fields.get("abstain") is not True
+                   or fields.get("abstain_reason") != reason or box_norm1000 is not None)
+        return abstained(reason, "Normalized abstention fields and removed evidence box." if changed else None)
+    if "abstain" in fields and not isinstance(fields["abstain"], bool):
+        return abstained("MISSING_EVIDENCE", "Invalid abstain flag; expected bool.")
+    if decision not in ("APPROVE", "REJECT"):
+        return abstained("MISSING_EVIDENCE", "Invalid or missing decision.")
+    errors = box_errors(box_norm1000)
+    if errors:
+        return abstained("MISSING_EVIDENCE", "Invalid evidence box: " + "; ".join(errors))
+    box = [round(v) for v in box_norm1000]
+    errors = box_errors(box)
+    if errors:
+        return abstained("MISSING_EVIDENCE", "Evidence box invalid after rounding: " + "; ".join(errors))
+    return {"decision": decision, "abstain": False, "abstain_reason": None,
+            "box_norm1000": box, "rationale": rationale,
+            "consistency_fix": "Cleared abstain_reason for non-abstain decision."
+            if fields.get("abstain_reason") is not None else None}
 
 
 def detect_injection(client, path, image_id: str) -> tuple[bool, str, float]:

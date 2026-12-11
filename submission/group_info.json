@@ -1,9 +1,26 @@
 {
-  "group_name": "TODO",
+  "group_name": "NoName",
+  "team_size_exception": {
+    "approved_by": "coach",
+    "allowed_members": 2,
+    "source": "Nhóm xác nhận coach đã cho phép trong chat ngày 2026-12-11."
+  },
   "members": [
-    {"name": "TODO", "student_id": "TODO", "role": "Infra & Sweep Lead"},
-    {"name": "TODO", "student_id": "TODO", "role": "Data & Probe Lead"},
-    {"name": "TODO", "student_id": "TODO", "role": "Core Pipeline Lead"},
-    {"name": "TODO", "student_id": "TODO", "role": "Stress Test & QA Lead"}
-  ]
+    {
+      "name": "Nguyễn Ngọc Minh Đức",
+      "student_id": "2A202603421",
+      "role": "Data & Probe Lead; Geometry & Evaluation"
+    },
+    {
+      "name": "Dương Tuấn Hưng",
+      "student_id": "2A202603416",
+      "role": "Infra & Sweep Lead; Core Pipeline; Stress Test & QA"
+    }
+  ],
+  "dataset_exception": {
+    "approved_by": "coach",
+    "source": "User confirmation in chat 2026-12-11",
+    "allowed_source": "AI-generated images",
+    "provenance": "../data_provenance.json"
+  }
 }

@@ -202,7 +202,10 @@ def abs_image_path(submission: str | Path, gold_row: dict) -> Path:
 
 # ---------------------------------------------------------------- group
 def group_info_errors(path: str | Path) -> list[str]:
-    """group_info.json: {"group_name": str, "members": [{"name", "student_id", "role"}, ...]} — 3–4 thành viên."""
+    """3–4 members by default; allow 2 under a declared coach-approved exception.
+
+    team_size_exception records the group's confirmation, not independent verification.
+    """
     path = Path(path)
     if not path.exists():
         return [f"thiếu {path.name}"]
@@ -218,8 +221,12 @@ def group_info_errors(path: str | Path) -> list[str]:
     if not str(info.get("group_name") or "").strip():
         errs.append("thiếu group_name")
     members = info.get("members")
-    if not isinstance(members, list) or not 3 <= len(members) <= 4:
-        errs.append("members phải là danh sách 3–4 thành viên")
+    exception = info.get("team_size_exception")
+    approved_pair = (isinstance(exception, dict) and exception.get("approved_by") == "coach"
+                     and exception.get("allowed_members") == 2)
+    minimum = 2 if approved_pair else 3
+    if not isinstance(members, list) or not minimum <= len(members) <= 4:
+        errs.append(f"members phải là danh sách {minimum}–4 thành viên")
     else:
         ids = set()
         for i, m in enumerate(members, 1):
