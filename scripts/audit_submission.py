@@ -82,7 +82,9 @@ def main():
               "all_predictions_reconstructed": True, "real_endpoint_only": True,
               "dataset": "13 AI-generated images under coach exception confirmed by user",
               "private_grader": "not run; this is a local audit"}
-    (ROOT / "outputs" / "submission_audit.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+    outputs_dir = ROOT / "outputs"
+    outputs_dir.mkdir(parents=True, exist_ok=True)
+    (outputs_dir / "submission_audit.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 

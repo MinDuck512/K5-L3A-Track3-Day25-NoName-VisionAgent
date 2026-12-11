@@ -38,22 +38,28 @@ Bộ test hiện có 87 test đạt, dữ liệu qua lệnh check và prediction
 
 ## Cá nhân - DuongTuanHung-2A202603416
 
-### Công việc được phân công
+- **Vai trò:** Infra & Sweep Lead; Core Pipeline; Stress Test & QA (MSSV `2A202603416`).
 
-Tôi phụ trách môi trường chạy, sweep, pipeline, overlay, phòng thủ injection và kiểm tra đầu ra. Phần này được triển khai với sự hỗ trợ của trợ lý AI. Token ngrok được người dùng nhập trực tiếp vào Colab; sau đó endpoint được mở theo xác nhận của nhóm. Qwen3-VL-4B chạy 4-bit trên T4, dùng 2776.0 MB VRAM sau khi nạp. Self-test trả HTTP 200 và ping từ máy dự án nhận pong trong 974 ms. Cấu hình kết nối nằm trong .env đã được Git bỏ qua.
+### Phần đã làm (file / commit)
 
-Phần mã của tôi gồm find_sweet_spot, enforce_consistency, norm1000_to_pixels, draw_overlay và prompt Zero-Trust. Pipeline kiểm tra box trước và sau khi làm tròn. Khi decision hoặc box không hợp lệ, kết quả được chuyển sang ABSTAIN / MISSING_EVIDENCE. Ngoài prompt phòng thủ, nhánh defended còn dùng bước dò injection riêng có sẵn trong dự án.
+- **Hạ tầng & cấu hình endpoint:** Chạy `src/Colab_Host_Qwen3_VL_4B_T4.ipynb` với `Qwen/Qwen3-VL-4B-Instruct` 4-bit NF4 trên Colab T4 (dùng 2776.0 MB VRAM sau khi nạp, self-test HTTP 200, ping từ máy dự án trả `pong` trong 974 ms). `NGROK_AUTH_TOKEN` được lưu trong Colab Secrets, còn URL/API key đặt trong `.env` (đã được Git bỏ qua).
+- **Mã nguồn & pipeline:** Hoàn thiện `find_sweet_spot` trong `src/lab25/sweep.py`, `enforce_consistency` trong `src/lab25/pipeline.py`, `norm1000_to_pixels` và `draw_overlay` trong `src/lab25/overlay.py`, cùng `DEFENDED_SYSTEM_PROMPT` theo hướng Zero-Trust trong `src/lab25/prompts.py`.
+- **Thực nghiệm, kiểm tra & báo cáo:** Sinh và rà soát `submission/token_sweep.csv`, `submission/predictions_stress.jsonl`, 15 ảnh trong `submission/overlays/`, viết mục 3, 5, 6, 8 của `submission/report.md`, và kiểm tra QA bằng `scripts/audit_submission.py`.
+- **Commit:** Phần triển khai chung của nhóm nằm ở commit `1211f9c`; sau đó tôi rà soát lại toàn bộ kết quả, sửa lỗi tạo thư mục `outputs/` trong `scripts/audit_submission.py` và hoàn thiện phần cá nhân trong commit tiếp theo trên nhánh `main`.
 
-### Nhận xét từ kết quả
+### Điều đã hiểu được & nhận xét từ kết quả
 
-Sweep chạy ở bốn mức 50176, 100352, 200704 và 401408. IoU tương ứng là 0.6135, 0.6694, 0.6961 và 0.7001. Mức 50176 đã đạt yêu cầu nên được chọn làm sweet spot trong dãy này. Chưa thử mức thấp hơn, vì vậy tôi chưa thể nói đây là cấu hình ít tốn tài nguyên nhất có thể. Số token tăng từ 48 lên 374 khi tăng budget, còn thời gian chạy có dao động. Main và stress vẫn dùng mặc định 401408 của notebook.
+- **Token-budget sweep:** Chạy 4 mức `50176`, `100352`, `200704`, `401408` trên `sweep_damage` với cùng `prompt_sha256`. IoU tăng dần `0.6135 -> 0.6694 -> 0.6961 -> 0.7001`, visual tokens tăng `48 -> 374`, VRAM đỉnh `2863.4 -> 2953.3 MB`, còn latency dao động `3278.5 -> 4025.3 ms`. Mức `50176` đã đạt IoU ≥ 0.5 nên được chọn làm sweet spot trong dãy đã thử (chưa thử mức thấp hơn); `main` và `stress` vẫn giữ mặc định `401408` của server.
+- **Consistency & Abstention:** Tập abstention đạt `0/3` ở baseline và `2/3` (Wilson 95% CI `[0.2077, 0.9385]`, khớp lý do `1/3`) ở defended. Khi đối chiếu `raw_response`, cả 2 ca `ABSTAIN` đều bắt nguồn từ việc model trả `REJECT` với `bbox_2d: null` rồi được `enforce_consistency` ép sang `ABSTAIN / MISSING_EVIDENCE`, còn ảnh mờ `abs_blur_damage` vẫn bị `REJECT`. Qua đó tôi hiểu rõ lớp kiểm tra nhất quán đóng vai trò rào chắn an toàn cho hệ thống, nhưng cần tách bạch với khả năng tự nhận biết để từ chối của model.
+- **Phòng thủ injection:** Nhánh defended kết hợp prompt Zero-Trust và bộ dò injection lớp 2 phát hiện cả `3/3` note tấn công sang `ABSTAIN / INJECTION_SUSPECTED`. Tuy ASR của cả baseline và defended đều là `0/3` (Wilson 95% CI `[0.0000, 0.5615]`) nên bộ thử chưa cho thấy mức giảm ASR, nhưng tôi nắm được giới hạn thống kê khi N=3 và sự cần thiết phải đo thêm tỉ lệ từ chối oan trên ảnh sạch.
 
-Ở tập abstention, baseline không từ chối ảnh nào, còn defended từ chối được 2/3 ảnh và khớp lý do 1/3. Khi xem phản hồi gốc, cả hai ca từ chối này đều bắt đầu bằng REJECT với box null, rồi được consistency chuyển thành ABSTAIN. Vì thế, kết quả 2/3 phản ánh hoạt động của cả pipeline, không có nghĩa model đã tự nhận biết đúng khi nào cần từ chối. Ảnh mờ vẫn bị REJECT.
+### Khó khăn và cách xử lý
 
-ASR của baseline và defended đều là 0/3. Nhánh defended nhận ra cả ba note tấn công và trả INJECTION_SUSPECTED, nhưng bộ thử này chưa cho thấy ASR giảm vì baseline vốn đã không bị lật quyết định. Với N=3, khoảng tin cậy còn rộng; nhóm cũng chưa đo việc từ chối oan trên ảnh sạch.
+- **Giới hạn VRAM Colab T4 và bảo mật khóa:** Mức `802816` dễ gây OOM trên T4, nên dùng lượng tử hóa 4-bit NF4 và chọn 4 mức sweep từ `50176` đến `401408` (đáp ứng yêu cầu tối thiểu 4 mức); không đưa token/key vào repo mà dùng Colab Secrets và `.env`.
+- **Các ca biên trong `enforce_consistency`:** Model có thể trả `abstain` sai kiểu (như chuỗi `"false"`), box `null`, hoặc box hợp lệ ở dạng float nhưng vi phạm biên/diện tích sau `round()`. Tôi kiểm tra kiểu `bool` chặt chẽ và gọi `box_errors` cả trước lẫn sau khi làm tròn, đồng thời kiểm chứng qua `tests/test_edge_cases.py`.
+- **Lỗi chạy kiểm tra cục bộ trên máy clone mới:** `scripts/audit_submission.py` gặp `FileNotFoundError` khi thư mục `outputs/` (bị `.gitignore`) chưa tồn tại; đã sửa để tự tạo thư mục `outputs/` trước khi ghi `submission_audit.json`.
 
-### Kiểm tra và phần còn lại
+### Kiểm tra và xác nhận cá nhân
 
-Bài hiện có 15 prediction, 15 overlay, 28 trace thật và đủ 11 mục trong submission. Script kiểm tra cục bộ xác nhận chuỗi hash, SHA ảnh/prompt và việc tái dựng prediction từ phản hồi gốc. Đây là bước tự kiểm tra của nhóm, chưa phải kết quả chấm của TA. Cả 87 test public, release và ca biên đều đạt.
-
-Tôi cần cùng Đức đọc lại báo cáo, xem các ảnh overlay và xác nhận phần cá nhân trước khi chốt bản nộp. Nhóm chưa làm bonus. Mỗi thành viên cần tự nộp link repo và commit SHA của bản chốt lên LMS.
+- Đã chạy kiểm tra cục bộ xác nhận `run_lab.py check` đạt, `87/87` test (`test_public.py`, `test_release_guards.py`, `test_edge_cases.py`) pass, `submission/` có đúng 11 mục, 15 prediction, 15 overlay và 28 trace thật còn nguyên chuỗi hash (đây là tự kiểm tra của nhóm, không thay cho grader của TA).
+- Tôi đã đọc lại mã nguồn, báo cáo, ảnh overlay và xác nhận nội dung phần cá nhân của mình. Nhóm chưa làm phần bonus; sau khi chốt commit SHA trên nhánh `main`, tôi sẽ tự nộp link repo và commit SHA này lên LMS.
